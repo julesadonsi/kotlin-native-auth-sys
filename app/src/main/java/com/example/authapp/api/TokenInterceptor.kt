@@ -16,16 +16,12 @@ class TokenInterceptor(private val tokenManager: TokenManager) : Interceptor {
         tokenManager.getAccessToken()?.let { token ->
             requestBuilder.addHeader("Authorization", "Bearer $token")
         }
-
         val response = chain.proceed(requestBuilder.build())
-
         if (response.code == 401) {
-            // Tentative de refresh token
             val refreshToken = tokenManager.getRefreshToken() ?: return response
             val newToken = refreshTokenSync(refreshToken)
             if (newToken != null) {
                 tokenManager.saveTokens(newToken, refreshToken)
-                // Relancer la requête avec le nouveau token
                 val newRequest = originalRequest.newBuilder()
                     .header("Authorization", "Bearer $newToken")
                     .build()

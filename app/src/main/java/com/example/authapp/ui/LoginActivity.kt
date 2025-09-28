@@ -2,9 +2,6 @@ package com.example.authapp.ui
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Button
-import android.widget.EditText
-import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -16,92 +13,131 @@ import com.example.authapp.model.LoginResponse
 import kotlinx.coroutines.launch
 import com.example.authapp.MainActivity
 import com.example.authapp.R
+import com.example.authapp.databinding.ActivityLoginBinding
 
 class LoginActivity : AppCompatActivity() {
 
-    private lateinit var emailField: EditText
-    private lateinit var passwordField: EditText
-    private lateinit var loginBtn: Button
-
-    private lateinit var signupLink: TextView
-
+    private lateinit var binding: ActivityLoginBinding
     private lateinit var tokenManager: TokenManager
     private lateinit var authApi: AuthApi
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_login)
+        binding = ActivityLoginBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        emailField = findViewById(R.id.emailField)
-        passwordField = findViewById(R.id.passwordField)
-        loginBtn = findViewById(R.id.loginBtn)
+        initializeComponents()
+        checkExistingToken()
+        setupClickListeners()
+    }
 
-        signupLink = findViewById(R.id.signupLink)
-
+    private fun initializeComponents() {
         tokenManager = TokenManager(applicationContext)
         val retrofit = ApiClient.create(tokenManager)
         authApi = retrofit.create(AuthApi::class.java)
+    }
 
+    private fun checkExistingToken() {
         if (!tokenManager.getAccessToken().isNullOrEmpty()) {
             navigateToMain()
             return
         }
-        loginBtn.setOnClickListener {
+    }
+
+    private fun setupClickListeners() {
+        binding.loginBtn.setOnClickListener {
             performLogin()
         }
 
-        signupLink.setOnClickListener {
+        binding.signupLink.setOnClickListener {
             startActivity(Intent(this, RegisterActivity::class.java))
             finish()
         }
-
     }
 
     private fun performLogin() {
-        val email = emailField.text.toString().trim()
-        val password = passwordField.text.toString().trim()
-
-        // Validation des champs
-        if (email.isEmpty() || password.isEmpty()) {
-            Toast.makeText(this, "Veuillez remplir tous les champs", Toast.LENGTH_SHORT).show()
+        val email = binding.emailField.text.toString().trim()
+        val password = binding.passwordField.text.toString().trim()
+        if (!validateInputs(email, password)) {
             return
         }
-
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            Toast.makeText(this, "Email invalide", Toast.LENGTH_SHORT).show()
-            return
-        }
-
         // Désactiver le bouton pendant la requête
-        loginBtn.isEnabled = false
-        loginBtn.text = "Connexion..."
-
+        setLoadingState(true)
         lifecycleScope.launch {
             try {
                 val response = authApi.login(LoginRequest(email, password))
 
                 if (response.isSuccessful && response.body() != null) {
-                    val body: LoginResponse = response.body()!!
-                    tokenManager.saveTokens(body.token, body.refreshToken)
-                    Toast.makeText(this@LoginActivity, "Connexion réussie", Toast.LENGTH_SHORT).show()
-                    navigateToMain()
+                    handleLoginSuccess(response.body()!!)
                 } else {
-                    val errorMessage = when (response.code()) {
-                        401 -> "Email ou mot de passe incorrect"
-                        404 -> "Service non disponible"
-                        500 -> "Erreur serveur"
-                        else -> "Connexion échouée (${response.code()})"
-                    }
-                    Toast.makeText(this@LoginActivity, errorMessage, Toast.LENGTH_SHORT).show()
+                    handleLoginError(response.code())
                 }
             } catch (e: Exception) {
-                Toast.makeText(this@LoginActivity, "Erreur: ${e.message}", Toast.LENGTH_SHORT).show()
+                handleNetworkError(e)
             } finally {
-                // Réactiver le bouton
-                loginBtn.isEnabled = true
-                loginBtn.text = getString(R.string.login)
+                setLoadingState(false)
             }
         }
+    }
+
+    private fun validateInputs(email: String, password: String): Boolean {
+        when {
+            email.isEmpty() || password.isEmpty() -> {
+                showToast("Veuillez remplir tous les champs")
+                return false
+            }
+            !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches() -> {
+                showToast("Email invalide")
+                return false
+            }
+            password.length < 6 -> {
+                showToast("Le mot de passe doit contenir au moins 6 caractères")
+                return false
+            }
+        }
+        return true
+    }
+
+    private fun handleLoginSuccess(response: LoginResponse) {
+        tokenManager.saveTokens(response.token, response.refreshToken)
+        showToast("Connexion réussie")
+        navigateToMain()
+    }
+
+    private fun handleLoginError(errorCode: Int) {
+        val errorMessage = when (errorCode) {
+            400 -> "Données invalides"
+            401 -> "Email ou mot de passe incorrect"
+            404 -> "Service non disponible"
+            429 -> "Trop de tentatives. Réessayez plus tard"
+            500 -> "Erreur serveur"
+            else -> "Connexion échouée (Code: $errorCode)"
+        }
+        showToast(errorMessage)
+    }
+
+    private fun handleNetworkError(exception: Exception) {
+        val errorMessage = when {
+            exception.message?.contains("timeout", ignoreCase = true) == true ->
+                "Timeout - Vérifiez votre connexion"
+            exception.message?.contains("network", ignoreCase = true) == true ->
+                "Erreur réseau - Vérifiez votre connexion"
+            else -> "Erreur: ${exception.message}"
+        }
+        showToast(errorMessage)
+    }
+
+    private fun setLoadingState(isLoading: Boolean) {
+        binding.loginBtn.isEnabled = !isLoading
+        binding.loginBtn.text = if (isLoading) {
+            "Connexion..."
+        } else {
+            getString(R.string.login)
+        }
+    }
+
+    private fun showToast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun navigateToMain() {
