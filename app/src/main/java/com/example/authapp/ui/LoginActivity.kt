@@ -2,6 +2,8 @@ package com.example.authapp.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
+import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -14,6 +16,7 @@ import kotlinx.coroutines.launch
 import com.example.authapp.MainActivity
 import com.example.authapp.R
 import com.example.authapp.databinding.ActivityLoginBinding
+import androidx.core.view.isVisible
 
 class LoginActivity : AppCompatActivity() {
 
@@ -29,6 +32,9 @@ class LoginActivity : AppCompatActivity() {
         initializeComponents()
         checkExistingToken()
         setupClickListeners()
+
+        // Debug: Vérifier que tous les boutons sont visibles
+        debugViewsVisibility()
     }
 
     private fun initializeComponents() {
@@ -53,6 +59,49 @@ class LoginActivity : AppCompatActivity() {
             startActivity(Intent(this, RegisterActivity::class.java))
             finish()
         }
+
+        // AJOUT: Listener pour le bouton Google
+        try {
+            binding.googleSignInBtn?.setOnClickListener {
+                performGoogleSignIn()
+            }
+        } catch (e: Exception) {
+            Log.e("LoginActivity", "Erreur googleSignInBtn: ${e.message}")
+        }
+
+        // AJOUT: Listener pour mot de passe oublié
+        try {
+            binding.forgotPassword.setOnClickListener {
+                showToast("Fonctionnalité à implémenter")
+            }
+        } catch (e: Exception) {
+            Log.e("LoginActivity", "Erreur forgotPassword: ${e.message}")
+        }
+    }
+
+    private fun debugViewsVisibility() {
+        try {
+            Log.d("LoginActivity", "=== DEBUG VIEWS ===")
+            Log.d("LoginActivity", "LoginBtn visible: ${binding.loginBtn.isVisible}")
+            Log.d("LoginActivity", "GoogleBtn existe: ${::binding.isInitialized}")
+
+            // Forcer la visibilité
+            binding.loginBtn.visibility = View.VISIBLE
+            binding.googleSignInBtn?.visibility = View.VISIBLE
+
+            Log.d("LoginActivity", "GoogleBtn visible après force: ${binding.googleSignInBtn?.visibility == View.VISIBLE}")
+            Log.d("LoginActivity", "GoogleBtn text: ${binding.googleSignInBtn?.text}")
+
+        } catch (e: Exception) {
+            Log.e("LoginActivity", "Erreur debug: ${e.message}")
+            Log.e("LoginActivity", "Stacktrace: ", e)
+        }
+    }
+
+    private fun performGoogleSignIn() {
+        Log.d("LoginActivity", "Google Sign-In cliqué")
+        showToast("Connexion Google à implémenter")
+        // TODO: Implémenter Google Sign-In
     }
 
     private fun performLogin() {
@@ -132,7 +181,7 @@ class LoginActivity : AppCompatActivity() {
         binding.loginBtn.text = if (isLoading) {
             "Connexion..."
         } else {
-            getString(R.string.login)
+            "SE CONNECTER" // Texte en dur pour éviter les erreurs de ressources
         }
     }
 

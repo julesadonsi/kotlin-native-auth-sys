@@ -1,5 +1,6 @@
 package com.example.authapp
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -15,6 +16,7 @@ class MainFragment : Fragment() {
 
     private lateinit var tokenManager: TokenManager
 
+    @SuppressLint("SetTextI18n")
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
